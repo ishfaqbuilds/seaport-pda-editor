@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PDA Editor – Seaport Ship Services</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --navy:#0f3d57; --line:#dfe5ec; --soft:#f4f6f9; --muted:#6b7785; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#e9edf1; font:14px/1.45 "Segoe UI", system-ui, sans-serif; color:#1d2833; }
+  .bar { position:sticky; top:0; z-index:5; display:flex; gap:8px; align-items:center; padding:10px 16px; background:var(--navy); color:#fff; }
+  .bar b { margin-right:auto; letter-spacing:.5px; }
+  .bar button { border:0; border-radius:6px; padding:7px 14px; font:inherit; cursor:pointer; background:#fff; color:var(--navy); }
+  .fmt { display:flex; gap:4px; align-items:center; background:#ffffff14; border-radius:7px; padding:3px; }
+  .bar .fmt button, .fmt select, .fmt label { background:transparent; color:#fff; border:0; border-radius:5px; padding:5px 9px; font:inherit; font-size:13px; cursor:pointer; position:relative; }
+  .fmt select option { color:#1d2833; } .bar .fmt button:hover, .fmt select:hover, .fmt label:hover { background:#ffffff26; }
+  .bar .fmt button:disabled { opacity:.35; cursor:default; background:transparent; }
+  .bar .fmt button.on { background:#ffffff40; box-shadow:inset 0 0 0 1px #ffffff55; }
+  .fmt input[type=color] { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+  .fmtmenu { position:relative; }
+  .fmtmenu summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:6px; padding:7px 12px; border:1px solid #ffffff66; border-radius:6px; font-size:14px; user-select:none; }
+  .fmtmenu summary::-webkit-details-marker { display:none; }
+  .fmtmenu summary:hover, .fmtmenu[open] summary { background:#ffffff1f; }
+  .fmtmenu .car { font-size:10px; opacity:.8; } .fmtmenu[open] .car { display:inline-block; transform:rotate(180deg); }
+  .fmtmenu .panel { position:absolute; top:calc(100% + 6px); left:0; z-index:20; display:flex; gap:8px; padding:8px; background:var(--navy); border-radius:9px; box-shadow:0 8px 24px #0006; white-space:nowrap; }
+  .bar .ghost { background:transparent; color:#fff; border:1px solid #ffffff66; }
+  .page { width:1000px; max-width:calc(100vw - 32px); margin:20px auto; padding:14mm 12mm; background:#fff; box-shadow:0 2px 12px #0002; }
+  [contenteditable] { outline:none; border-radius:3px; min-width:1ch; }
+  span[contenteditable]:has(> div) { display:block; }   /* aligned text (wrapped in a div) gets its own line, no gap above */
+  /* translucent so text stays readable on white and on the dark bars */
+  [contenteditable]:hover, input:hover, textarea:hover { background:rgba(255,200,0,.12); }
+  [contenteditable]:focus, input:focus, textarea:focus { background:rgba(255,200,0,.2); outline:1.5px solid #e6c34a; }
+  input, textarea { font:inherit; color:inherit; border:0; background:transparent; width:100%; padding:2px 3px; border-radius:3px; }
+  textarea { resize:none; overflow:hidden; display:block; }
+
+  header { display:flex; gap:20px; align-items:flex-start; border-bottom:4px double var(--navy); padding-bottom:12px; }
+  .logo { width:150px; height:80px; border-right:1px solid var(--line); padding-right:16px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--muted); font-size:12px; text-align:center; }
+  .logo img { max-width:100%; max-height:100%; }
+  .co { flex:1; }
+  .co h1 { margin:0 0 4px; font:700 24px Georgia, serif; color:var(--navy); }
+  .co .row { display:flex; font-size:12px; } .co .row > :first-child { width:100px; color:var(--muted); }
+  .date { text-align:right; } .date small { letter-spacing:3px; color:var(--muted); font-size:10px; display:block; } .date div { font-weight:700; color:var(--navy); }
+  h2 { text-align:center; margin:22px 0 4px; font:700 20px Georgia, serif; letter-spacing:4px; color:var(--navy); }
+  .rule { width:70px; height:3px; background:var(--navy); margin:6px auto; }
+  .sub { text-align:center; color:var(--muted); margin-bottom:16px; }
+
+  .boxes { display:grid; grid-template-columns:1fr 2fr; gap:14px; margin-bottom:18px; }
+  .box { border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .box > .hd { background:var(--soft); padding:8px 14px; font-weight:700; letter-spacing:2px; font-size:12px; color:var(--navy); border-bottom:1px solid var(--line); }
+  .box > .bd { padding:10px 14px; }
+  .plist { display:grid; gap:6px 24px; white-space:normal; } .plist.vp { grid-template-columns:1fr 1fr; }
+  .pair { display:flex; gap:10px; align-items:baseline; border-bottom:1px dashed var(--line); padding:3px 0; position:relative; }
+  .pair .l { color:var(--muted); min-width:40px; } .pair .v { flex:1; font-weight:600; } .vp .v { text-align:right; }
+  .plist:not(.vp) .l { min-width:90px; }
+  .pair .grip { position:absolute; left:-18px; top:3px; } .pair .x { font-size:13px; }
+  .pair.drop { box-shadow:inset 0 3px 0 #e6a700; }
+  .ftext { white-space:pre-wrap; } .ftext:empty::before { content:'Type here…'; color:#b7c2cc; } .ftext:not(:empty) { margin-bottom:8px; }
+
+  table { width:100%; border-collapse:collapse; table-layout:fixed; }
+  thead th { background:var(--navy); color:#fff; font-size:10px; letter-spacing:.45px; padding:8px 9px; line-height:15px; text-align:right; font-weight:600; white-space:nowrap; position:relative; }
+  thead th + th { border-left:1px solid #577082; }   /* divider colour from the reference */
+  thead th.h-sl, thead th.h-desc { text-align:left; } thead th.h-sl { padding-left:11px; }
+  /* column widths from the reference heading (1134px bar → 703px table) */
+  th.h-cust { width:90px; text-align:left !important; } th.h-cust .x { position:absolute; top:2px; right:1px; font-size:11px; color:#ff9b8f; } thead tr:hover .x { opacity:1; }
+  td.cc input { padding:2px 3px; }
+  .tw { position:relative; }
+  .rz { position:absolute; top:0; right:-4px; width:8px; height:100%; cursor:col-resize; z-index:2; }
+  .rz:hover, .resizing .rz:hover { background:linear-gradient(to right, transparent 3px, #e6c34a 3px, #e6c34a 5px, transparent 5px); }
+  body.resizing, body.resizing * { cursor:col-resize !important; user-select:none; }
+  .addcol { position:absolute; right:-26px; top:6px; width:20px; height:20px; border-radius:50%; border:1px solid #c9d3dc; background:#fff; color:var(--navy); cursor:pointer; font-size:14px; line-height:16px; padding:0; opacity:.5; }
+  .tw:hover .addcol { opacity:1; } .addcol:hover { background:var(--navy); color:#fff; }
+  th.h-sl { width:33px; } th.h-amt { width:94px; } th.h-vat, th.h-ait { width:82px; } th.h-tot { width:102px; }
+  .grip { cursor:grab; color:#9fb0bf; opacity:0; padding:0 3px; user-select:none; font-size:13px; }
+  [data-drag] { cursor:grab; } [data-drag] [contenteditable] { cursor:text; } .sln { user-select:none; }
+  thead .grip { color:#ffffff99; position:absolute; left:1px; top:50%; transform:translateY(-50%); } thead th.h-desc .grip { left:auto; right:4px; }
+  tr.drop td { box-shadow:inset 0 3px 0 #e6a700; } th.drop { box-shadow:inset 3px 0 0 #ffd27a; }
+  td { padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  td.n { text-align:right; white-space:nowrap; }
+  td.n input { text-align:right; }
+  td.sl { color:var(--muted); white-space:nowrap; padding-left:11px; position:relative; }
+  /* row handle and delete sit in the page margin, left of the table */
+  td.sl .grip { position:absolute; left:-32px; top:7px; } td.sl .x { position:absolute; left:-18px; top:5px; font-size:13px; }
+  td.tot, td.tot input { font-weight:700; color:var(--navy); }
+  td.n input.ov, td.n .ov, .summary .ov { color:#b7791f; font-style:italic; }
+  .summary .grand .ov { color:#ffd27a; }
+  /* section heading rows: light band, bold spaced navy text, slate rule underneath (from the reference) */
+  tr.sec td { background:var(--soft); color:#1e4059; font-size:10px; letter-spacing:1px; font-weight:700; line-height:15px; padding:8px 9px; white-space:nowrap; position:relative; border-bottom:2px solid #4d6a7d; }
+  tr.sec .grip { position:absolute; left:-32px; top:50%; transform:translateY(-50%); }
+  tr.sec .x { font-size:13px; line-height:15px; }
+  tr.st td { background:#e3e9ef; font-weight:700; color:var(--navy); }
+  .pct { font-size:11px; color:var(--muted); display:inline; }
+  .pct > * { display:inline-block; white-space:nowrap; margin-right:8px; }
+  .pct { align-items:center; min-height:18px; }
+  .pct input { width:34px; padding:0 2px; border-bottom:1px dotted #b7c2cc; text-align:right; }
+  .pct .on { background:#eaf2f7; border-radius:10px; padding:0 4px 0 8px; color:#2c5a75; }
+  .pct .chip, .pct .off { border:0; background:none; cursor:pointer; font:inherit; color:#8a99a8; padding:0 4px; }
+  .pct .off:hover { color:#c0392b; }
+  .more { position:relative; display:inline-block; vertical-align:middle; }
+  .more summary { list-style:none; cursor:pointer; width:18px; height:18px; line-height:16px; text-align:center; border-radius:50%; border:1px solid #c9d3dc; color:#8a99a8; font-size:13px; opacity:.5; user-select:none; }
+  .more summary::-webkit-details-marker { display:none; }
+  tr:hover .more summary, .more[open] summary { opacity:1; } .more summary:hover, .more[open] summary { color:#fff; background:var(--navy); border-color:var(--navy); }
+  .more .menu { position:absolute; z-index:4; top:22px; left:0; background:#fff; border:1px solid var(--line); border-radius:6px; box-shadow:0 4px 14px #0002; padding:4px; display:flex; flex-direction:column; min-width:140px; }
+  .more .menu button { border:0; background:none; text-align:left; padding:5px 10px; border-radius:4px; cursor:pointer; font-family:inherit; font-size:12px; color:var(--navy); }
+  .more .menu .opt::before { content:'+ '; color:#8a99a8; } .more .menu .rmnote::before { content:'✕ '; color:#c0392b; } .more .menu button:hover { background:var(--soft); }
+  .more .mi { display:flex; align-items:center; gap:4px; padding:4px 6px 4px 10px; font-size:12px; color:var(--navy); white-space:nowrap; }
+  .more .mi input { width:40px; text-align:right; border-bottom:1px dotted #b7c2cc; }
+  .more .mi .rm { margin-left:auto; padding:2px 6px; color:#c0392b; }
+  .dtext { white-space:pre-wrap; padding:2px 3px; margin-right:6px; } .dtext:empty::before { content:'Description…'; color:#b7c2cc; }
+  td.desc { line-height:1.6; }
+  .taxnote { display:inline-block; font-size:11px; color:#4a7a99; padding:0 3px; min-width:4ch; margin-right:4px; }
+  .taxnote.ov { color:#b7791f; font-style:italic; }
+  .taxnote:empty:not(:focus) { display:none; }   /* no tax → no blank box */
+  .rn { font-size:11px; color:var(--muted); } .rnote { display:inline-block; min-width:8ch; padding:0 3px; border-bottom:1px dotted #b7c2cc; }
+  .rn .off { border:0; background:none; cursor:pointer; color:#8a99a8; font-size:11px; } .rn .off:hover { color:#c0392b; }
+  .x { border:0; background:none; color:#c0392b; cursor:pointer; font-size:16px; padding:0 2px; opacity:0; }
+  tr:hover .x, .pair:hover .x, .x:focus { opacity:1; }
+  .add { margin:6px 0 0; border:1px dashed #9fb0bf; background:none; color:var(--navy); border-radius:5px; padding:3px 10px; cursor:pointer; font-size:12px; }
+
+  .summary { width:55%; margin:18px 0 6px auto; border:1px solid var(--line); }
+  .summary div { display:flex; justify-content:space-between; padding:10px 16px; border-bottom:1px solid var(--line); }
+  .summary .hd { background:var(--soft); font-weight:700; letter-spacing:2px; font-size:12px; color:var(--navy); }
+  .summary .grand { background:var(--navy); color:#fff; font-weight:700; font-size:16px; gap:12px; }
+  .summary .grand > span:last-child { white-space:nowrap; }
+  .words { text-align:right; font-size:13px; } .words i { color:var(--muted); } .words .ov { color:#b7791f; } .words b { font-weight:600; }
+  .boxes2 { display:grid; grid-template-columns:1.4fr 1fr; gap:14px; margin-top:22px; }
+  .box.drop { box-shadow:0 0 0 2px #e6a700; }
+  .boxes2 .bd { white-space:pre-wrap; font-size:12.5px; color:#3d4954; min-height:120px; }
+  .sign { margin-top:26px; white-space:pre-wrap; }
+  .sign b { color:var(--navy); }
+
+  @media print {
+    /* no page margin → the browser has no room to print its title / file address / date / page number */
+    @page { size:A4; margin:0; }
+    body { background:#fff; }
+    .bar, .x, .add, .pct, .noprint { display:none !important; }
+    .dtext:empty::before, .ftext:empty::before { content:none; }
+    .taxnote { font-style:normal !important; color:#4a7a99 !important; } .taxnote:empty, .rnote:empty { display:none; } .rnote { border:0; }
+    .words .ov, td.n input.ov, td.n .ov, .summary .ov, .summary .grand .ov { color:inherit; font-style:normal; }
+    /* same layout as the 1000px screen page (909px inside its padding), scaled to the 190mm A4 print width */
+    /* the 10mm white border now lives inside the page (10mm ÷ .79 zoom = 12.66mm), repeated on every sheet */
+    .page { margin:0; padding:12.66mm; width:1004px; max-width:none; box-shadow:none; zoom:.79; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+    [contenteditable]:hover, input:hover, textarea:hover { background:none; }
+    thead { display:table-header-group; } tr { break-inside:avoid; }
+    * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  }
+  /* app-only credit: never printed (.noprint) */
+  .madeby { position:fixed; right:16px; bottom:16px; z-index:4; display:flex; align-items:center; gap:9px; padding:8px 14px 9px; background:#0b1129; border-radius:10px; box-shadow:0 4px 14px #0004; color:#9aa6b8; font-size:10.5px; letter-spacing:.4px; text-transform:uppercase; user-select:none; }
+  .madeby b { display:flex; flex-direction:column; font:900 15px/0.95 "Playfair Display", Georgia, serif; text-transform:none; letter-spacing:-.2px; }
+  .madeby i { font-style:normal; color:#fff; } .madeby i + i { color:#0a7bc0; margin-left:7px; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@900&text=ishfaqdigt&display=swap">
+</head>
+<body>
+<div class="bar">
+  <b>PDA EDITOR</b>
+  <details class="fmtmenu">
+  <summary title="Undo, redo and text formatting"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 1.5L8 8"/><path d="M8 8l-1.2-1.2a2 2 0 00-2.8 0C2.5 8.3 3.6 10 1.5 12.2c2.6.9 5.3.4 6.9-1.2a2 2 0 000-2.8z"/></svg> Format <span class="car">▾</span></summary>
+  <div class="panel">
+  <span class="fmt">
+    <button id="undoBtn" onmousedown="event.preventDefault(); undoRedo(-1)" title="Undo (Ctrl/Cmd+Z)" disabled><svg width="15" height="13" viewBox="0 0 15 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 1.5L1.5 4.5l3 3"/><path d="M1.5 4.5h7.5a4 4 0 010 8H6"/></svg></button>
+    <button id="redoBtn" onmousedown="event.preventDefault(); undoRedo(1)" title="Redo (Ctrl/Cmd+Shift+Z)" disabled><svg width="15" height="13" viewBox="0 0 15 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 1.5l3 3-3 3"/><path d="M13.5 4.5H6a4 4 0 000 8h3"/></svg></button>
+  </span>
+  <span class="fmt" title="Select text, then pick a style">
+    <select onchange="fmtText('fontName', this.value); this.selectedIndex = 0" title="Font" style="max-width:96px"><option value="" id="fontNow">Font</option><option value='"Segoe UI", system-ui, sans-serif' style='font-family:"Segoe UI", system-ui, sans-serif'>Default</option><option value='Arial' style='font-family:Arial'>Arial</option><option value='Helvetica' style='font-family:Helvetica'>Helvetica</option><option value='Calibri' style='font-family:Calibri'>Calibri</option><option value='Verdana' style='font-family:Verdana'>Verdana</option><option value='Tahoma' style='font-family:Tahoma'>Tahoma</option><option value='"Trebuchet MS"' style='font-family:"Trebuchet MS"'>Trebuchet MS</option><option value='"Times New Roman"' style='font-family:"Times New Roman"'>Times New Roman</option><option value='Georgia' style='font-family:Georgia'>Georgia</option><option value='Garamond' style='font-family:Garamond'>Garamond</option><option value='Cambria' style='font-family:Cambria'>Cambria</option><option value='"Courier New"' style='font-family:"Courier New"'>Courier New</option></select>
+    <select onchange="fmtText('size', this.value); this.selectedIndex = 0" title="Text size"><option value="" id="sizeNow">Size</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>16</option><option>18</option><option>20</option><option>24</option></select>
+    <button data-cmd="bold" onmousedown="event.preventDefault(); fmtText('bold')" title="Bold"><b>B</b></button>
+    <button data-cmd="italic" onmousedown="event.preventDefault(); fmtText('italic')" title="Italic"><i>I</i></button>
+    <button data-cmd="underline" onmousedown="event.preventDefault(); fmtText('underline')" title="Underline"><u>U</u></button>
+    <button data-cmd="justifyLeft" onmousedown="event.preventDefault(); fmtText('justifyLeft')" title="Align left"><svg width="14" height="12" viewBox="0 0 14 12" stroke="currentColor" stroke-width="1.6"><path d="M0 1h14M0 4.3h9M0 7.6h14M0 11h9"/></svg></button>
+    <button data-cmd="justifyCenter" onmousedown="event.preventDefault(); fmtText('justifyCenter')" title="Align center"><svg width="14" height="12" viewBox="0 0 14 12" stroke="currentColor" stroke-width="1.6"><path d="M0 1h14M2.5 4.3h9M0 7.6h14M2.5 11h9"/></svg></button>
+    <button data-cmd="justifyRight" onmousedown="event.preventDefault(); fmtText('justifyRight')" title="Align right"><svg width="14" height="12" viewBox="0 0 14 12" stroke="currentColor" stroke-width="1.6"><path d="M0 1h14M5 4.3h9M0 7.6h14M5 11h9"/></svg></button>
+    <label title="Text colour"><span style="border-bottom:3px solid #c0392b">A</span><input type="color" value="#c0392b" onchange="fmtText('foreColor', this.value)"></label>
+    <label title="Highlight"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" style="display:block"><path d="M9.5 2.5l4 4-5.5 5.5H4v-4z"/><path d="M4 12l-1.5 1.5"/><rect id="hlSwatch" x="1" y="14" width="14" height="2" fill="#ffe066" stroke="none"/></svg><input type="color" value="#ffe066" oninput="hlSwatch.setAttribute('fill', this.value)" onchange="fmtText('hiliteColor', this.value)"></label>
+    <button onmousedown="event.preventDefault(); fmtText('removeFormat')" title="Clear formatting">⌫ Clear</button>
+  </span>
+  </div>
+  </details>
+  <span style="flex:1"></span>
+  <button class="ghost" onclick="addSection()">+ Section</button>
+  <button class="ghost" onclick="exportJSON()">Save file</button>
+  <button class="ghost" onclick="document.getElementById('imp').click()">Open file</button>
+  <button class="ghost" onclick="if(confirm('Reset everything to the original PDA?')){store.removeItem(KEY);location.reload()}">Reset</button>
+  <button onclick="window.print()">Print / PDF</button>
+  <input id="imp" type="file" accept=".json" hidden onchange="importJSON(this.files[0])">
+  <input id="logoIn" type="file" accept="image/*" hidden onchange="setLogo(this.files[0])">
+</div>
+<div class="page" id="doc"></div>
+<div class="madeby noprint" title="Made by Ishfaq Digital"><span>Made by</span><b><i>ishfaq</i><i>digital</i></b></div>
+
+<script>
+const KEY = 'seaport-pda-v1';
+const SEAPORT_LOGO = 'data:image/png;base64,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';
+const DEFAULT = {
+  logo: '',  // empty = built-in Seaport logo
+  m: {
+    company:'SEAPORT SHIP SERVICES LTD',
+    address:'House 04, Lane 03, Road 01, Block L, Halishahar, Chittagong, Bangladesh.',
+    phoneL:'HP/WhatsApp:', phone:'+88 01740366187',
+    emailL:'E-mail:', email:'hefazul@seaportbd.com',
+    webL:'Web:', web:'www.seaportbd.com',
+    dateL:'DATE', date:'18 December 2026',
+    title:'PROFORMA DISBURSEMENT ACCOUNT',
+    sub:'MV TBN · 07 days stay at CHATTOGRAM PORT',
+    toL:'TO', to:'', vpL:'VESSEL PARTICULARS',
+    cSl:'SL', cDesc:'PARTICULARS OF CHARGES & EXPENSES', cAmt:'AMOUNT USD', cVat:'VAT USD', cAit:'AIT USD', cTot:'TOTAL USD',
+    sumL:'SUMMARY', sumR:'AMOUNT USD', subL:'Subtotal (before VAT & AIT)', vatL:'VAT', aitL:'AIT',
+    grandL:'Total Disbursement incl. VAT & AIT', cur:'USD',
+    wordsL:'Total in words:', wordsPre:'US Dollars',
+    notesL:'NOTES',
+    notes:"All VAT & TAX charged in the PDA as per Government Circular.\n\nNB01: Husbandry requirements, if any, like fresh water, cash advance to Master, supply of bunker / lub oil / provisions & any stores etc. have not been included above and will be at actual on the basis of Master's requirements.\nNB02: If required, sharing of lighter hire for carrying grabs, cargo clearing incentive to CNF for quickly obtaining permission, any extra incentive to lighter masters, OB supervisor and carriers etc., if any, will be for your account.\nNB03: If vessel stays more than 07 days - MOT, watchman & fender bill will be added at actual.",
+    remitL:'REMITTANCE DETAILS', remit:'',
+    regards:'Thanks & best regards,', forL:'For,', forCo:'SEAPORT SHIP SERVICES LTD', agent:'\n\n\n\nAs Agent'
+  },
+  vp: [['Vessel','MV TBN'],['GRT','22792'],['NRT','12130'],['DWT','37193'],['Cargo','14,120 MT MOP in bulk'],['Port stay','07 days']],
+  sections: [
+    { t:'PORT DISBURSEMENTS', tl:'Total – Port Disbursements', rows:[
+      ['Port dues on vessel',6974,15,0],
+      ['Exchange loss on payment of Port bill (approx)',162,0,0],
+      ['Port subscription for Labour & Staff welfare',199,0,0],
+      ['Light dues',1007,15,10],
+      ['Customs officials overtime - at actual',175,0,0],
+      ['Customs Draft Survey fees (Compulsory) at Outer Anchorage',300,15,10],
+      ['Boat hire for attending vessel at Outer anchorage on arrival for inward formalities, draft survey and whilst sailing for docs, PC delivery',500,15,5],
+      ["Govt. fees & expenses for free pratique, ship's inward/outward clearance from Customs, Port Authority, MMD, Shipping Office, Tax authority etc.",500,0,0],
+      ['Customary gratuity to customs officials for attending vessel on arrival, signing all inward/outward docs etc. - at actual',550,0,0],
+      ['Customary gratuity to Dock Labour safety officials for commencement of cargo discharge without inspection of cargo gear',200,0,0],
+      ['Customary gratuity to Govt., Agricultural dept., officials for cargo sample collection & Lab test',400,0,0],
+      ['Customary gratuity to Port higher officials, Pilot, Harbour & Port Control',500,0,0],
+      ['Flag waiver clearance certificate fee & gratuity',300,0,0],
+      ['Transportation / conveyance charges, communication expenses',300,15,5],
+      ['Compulsory watchmen (men × days)',420,15,10],
+      ['Non-judicial stamp, Shipping Office levy, courier, sundry misc. expenses',300,0,0],
+      ['Agency fees for vessel handling - as per Central Bank Tariff',2500,15,10],
+    ]},
+    { t:'ADDITIONAL CHARGES', tl:'Total – Additional Charges', rows:[
+      ['Yokohama fender hire for STS operation at O/A',840,15,0],
+      ['Boat hire for Fender supply to onboard & return shore',400,0,0],
+      ['Fender Technician charges (2 men × days)',120,0,0],
+      ['Bay Pilotage (vessel shift from Kutubdia to O/A)',800,0,0],
+    ]}
+  ]
+};
+
+const store = (() => { try { localStorage.length; return localStorage; } catch { return { getItem:()=>null, setItem(){}, removeItem(){} }; } })();
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// formatted text: only b/i/u/span/font/br/div survive, attributes limited to style (+ font color/size)
+const rich = h => {
+  const t = document.createElement('template'); t.innerHTML = h ?? '';
+  t.content.querySelectorAll('*').forEach(n => {
+    if (!['B','I','U','STRONG','EM','SPAN','FONT','BR','DIV'].includes(n.tagName)) return n.replaceWith(...n.childNodes);
+    [...n.attributes].forEach(a => a.name === 'style' || (n.tagName === 'FONT' && a.name === 'color') || n.removeAttribute(a.name));
+  });
+  return t.innerHTML;
+};
+const plain = h => { const t = document.createElement('template'); t.innerHTML = h ?? ''; return t.content.textContent; };
+function toRich(S) {
+  if (S.rich) return S;
+  const h = v => typeof v === 'string' ? esc(v).replace(/\n/g, '<br>') : v;
+  for (const k in S.m) S.m[k] = h(S.m[k]);
+  ['vp', 'toRows', 'remitRows'].forEach(l => (S[l] || []).forEach(p => { p[0] = h(p[0]); p[1] = h(p[1]); }));
+  Object.values(S.custom || {}).forEach(c => c.label = h(c.label));
+  S.sections.forEach(s => { s.t = h(s.t); s.tl = h(s.tl); s.rows.forEach(r => { r[0] = h(r[0]); r[9] = h(r[9]); }); });
+  S.rich = 1; return S;
+}
+let S = toRich(JSON.parse(store.getItem(KEY) || 'null') || structuredClone(DEFAULT));
+S.sections.forEach(s => s.rows.forEach(r => { if (typeof r[9] === "string" && !r[9].trim()) r[9] = null; }));   // tidy notes saved empty
+// undo/redo: a snapshot of the whole PDA after each change; typing is grouped (one step per pause)
+const hist = [JSON.stringify(S)]; let hi = 0, histT;   // ponytail: full snapshots (~30KB each), capped at 200 steps
+const save = () => { store.setItem(KEY, JSON.stringify(S)); clearTimeout(histT); histT = setTimeout(snap, 500); };
+function snap() {
+  clearTimeout(histT); const j = JSON.stringify(S); if (j === hist[hi]) return;
+  hist.splice(hi + 1); hist.push(j); if (hist.length > 200) hist.shift(); hi = hist.length - 1; histBtns();
+}
+function undoRedo(step) {
+  snap(); const n = hi + step; if (n < 0 || n >= hist.length) return;
+  hi = n; S = JSON.parse(hist[hi]); render(); hist[hi] = JSON.stringify(S); store.setItem(KEY, hist[hi]); histBtns();
+}
+const histBtns = () => { undoBtn.disabled = hi === 0; redoBtn.disabled = hi === hist.length - 1; };
+document.addEventListener('keydown', e => {
+  if (!(e.metaKey || e.ctrlKey)) return; const k = e.key.toLowerCase();
+  if (k === 'z' || k === 'y') { e.preventDefault(); undoRedo(k === 'y' || e.shiftKey ? 1 : -1); }
+});
+const num = v => parseFloat(String(v).replace(/,/g,'')) || 0;
+const fmt = n => n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+// ponytail: VAT/AIT rounded to whole USD to match the original PDA; change to Math.round(x*100)/100 for cents
+const ov = x => x != null && x !== '';   // null = empty slot after save/reload, not a typed value
+const calc = r => {
+  const a = num(r[1]);
+  const v = ov(r[4]) ? num(r[4]) : Math.round(a*num(r[2])/100);
+  const t = ov(r[5]) ? num(r[5]) : Math.round(a*num(r[3])/100);
+  return {a, v, t, tot: ov(r[6]) ? num(r[6]) : a+v+t};
+};
+const cell = (r, f, x, blankZero) => `<input data-f="${f}" class="${ov(r[f]) ? 'ov' : ''}" title="${ov(r[f]) ? 'Typed manually – clear it to go back to automatic' : 'Automatic – type to override'}" value="${blankZero && !x ? '' : fmt(x)}">`;
+const taxNote = r => { const p = []; if (num(r[2])) p.push(num(r[2])+'% VAT'); if (num(r[3])) p.push(num(r[3])+'% AIT'); return p.length ? '('+p.join(' + ')+')' : ''; };
+const noteText = r => ov(r[8]) ? r[8] : taxNote(r);   // r[8] = note typed by hand
+const E = (k, tag='span', cls='') => `<${tag} class="${cls}" contenteditable data-k="${k}">${rich(S.m[k])}</${tag}>`;
+
+function words(n) {
+  const a = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+  const b = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+  const h = x => (x >= 100 ? a[Math.floor(x/100)]+' Hundred'+(x%100?' ':'') : '') + (x%100 < 20 ? a[x%100] : b[Math.floor(x%100/10)] + (x%10 ? '-'+a[x%10] : ''));
+  const int = x => { if (!x) return 'Zero'; const out = []; [['Billion',1e9],['Million',1e6],['Thousand',1e3],['',1]].forEach(([w,d]) => { const q = Math.floor(x/d)%1000; if (q) out.push(h(q)+(w?' '+w:'')); }); return out.join(' '); };
+  const d = Math.floor(n + 1e-9), c = Math.round((n - d) * 100);
+  return int(d) + (c ? ' and Cents ' + int(c) : '') + ' Only';
+}
+
+const COLS = { sl:'cSl', desc:'cDesc', amt:'cAmt', vat:'cVat', ait:'cAit', tot:'cTot' };
+const cols = () => (S.cols ||= Object.keys(COLS));
+
+function render() {
+  const m = S.m; let sl = 0;
+  const order = cols();
+  const body = S.sections.map((s, si) => {
+    const rows = s.rows.map((r, ri) => { const c = calc(r); sl++; const td = {
+      sl: `<td class="sl"><button class="x" title="Delete row" onclick="delRow(${si},${ri})">✕</button><span class="sln" draggable="true" data-drag="row" title="Drag to move row">${sl}</span></td>`,
+      desc: `<td class="desc"><span class="dtext" contenteditable data-f="0">${rich(r[0])}</span><span class="taxnote ${ov(r[8]) ? 'ov' : ''}" contenteditable data-tn="1" title="Automatic from VAT/AIT % – type to override; clear to go back">${esc(noteText(r))}</span>
+${typeof r[9] === 'string' ? `<span class="rn"><span class="rnote" contenteditable data-rn="1">${rich(r[9])}</span></span>` : ''}
+          <div class="pct">${addMenu(si,ri,r)}</div></td>`,
+      amt: `<td class="n"><input data-f="1" value="${r[1]===''?'':fmt(num(r[1]))}"></td>`,
+      vat: `<td class="n">${cell(r, 4, c.v, true)}</td>`,
+      ait: `<td class="n">${cell(r, 5, c.t, true)}</td>`,
+      tot: `<td class="n tot">${cell(r, 6, c.tot)}</td>` };
+      return `<tr data-s="${si}" data-r="${ri}">${order.map(k => td[k] ?? `<td class="cc"><input data-cv="${k}" value="${esc((r[10] || {})[k])}"></td>`).join('')}</tr>`; }).join('');
+    const sum = (id, k) => `<td class="n"><span id="${id}${si}" contenteditable data-ss="${si}" data-so="${k}" title="Automatic – type to override; clear to go back"></span></td>`;
+    const st = { sl:'<td></td>', desc:`<td><span contenteditable data-sec="${si}" data-p="tl">${rich(s.tl)}</span></td>`,
+      amt:sum('sa','sub'), vat:sum('sv','vat'), ait:sum('st','ait'), tot:sum('sg','tot') };
+    return `
+      <tr class="sec" data-sec-row="${si}"><td colspan="${order.length}" data-drag="sec" title="Drag to move section"><span contenteditable data-sec="${si}" data-p="t">${rich(s.t)}</span>
+        <button class="x noprint" style="float:right" title="Delete section" onclick="delSection(${si})">✕</button></td></tr>
+      ${rows}
+      <tr class="noprint"><td colspan="${order.length}" style="padding-left:44px"><button class="add" onclick="addRow(${si})">+ Add row</button></td></tr>
+      <tr class="st">${order.map(k => st[k] ?? '<td></td>').join('')}</tr>`;
+  }).join('');
+
+  document.getElementById('doc').innerHTML = `
+    <header>
+      <div class="logo" onclick="document.getElementById('logoIn').click()" title="Click to change logo"><img src="${S.logo || SEAPORT_LOGO}"></div>
+      <div class="co">${E('company','h1')}${E('address','div')}
+        <div class="row">${E('phoneL')}${E('phone')}</div><div class="row">${E('emailL')}${E('email')}</div><div class="row">${E('webL')}${E('web')}</div></div>
+      <div class="date">${E('dateL','small')}${E('date','div')}</div>
+    </header>
+    ${E('title','h2')}<div class="rule"></div>${E('sub','div','sub')}
+    <div class="boxes">
+      <div class="box">${E('toL','div','hd')}<div class="bd">${E('to','div','ftext')}${pairs('toRows')}</div></div>
+      <div class="box">${E('vpL','div','hd')}<div class="bd">${pairs('vp', '+ Add particular')}</div></div>
+    </div>
+    <div class="tw"><button class="addcol noprint" title="Add a column" onclick="addCol()">+</button><table>
+      <thead><tr>${order.map((k, i) => { const w = (S.widths || {})[k], rz = i < order.length - 1 ? '<span class="rz noprint" title="Drag to resize · double-click to reset"></span>' : '', at = `data-col="${k}" data-drag="col" title="Drag to move column"${w ? ` style="width:${w}px"` : ''}`;
+        return COLS[k]
+        ? `<th class="h-${k}" ${at}>${E(COLS[k])}${rz}</th>`
+        : `<th class="h-cust" ${at}><span contenteditable data-cc="${k}">${rich(S.custom[k].label)}</span><button class="x noprint" title="Delete column" onclick="delCol('${k}')">✕</button>${rz}</th>`; }).join('')}</tr></thead>
+      <tbody id="tb">${body}</tbody>
+    </table></div>
+    <div class="summary">
+      <div class="hd">${E('sumL')}${E('sumR')}</div>
+      <div>${E('subL')}<span id="gSub" contenteditable data-so="sub" title="Automatic – type to override; clear to go back"></span></div>
+      <div>${E('vatL')}<span id="gVat" contenteditable data-so="vat" title="Automatic – type to override; clear to go back"></span></div>
+      <div>${E('aitL')}<span id="gAit" contenteditable data-so="ait" title="Automatic – type to override; clear to go back"></span></div>
+      <div class="grand">${E('grandL')}<span>${E('cur')} <span id="gTot" contenteditable data-so="tot" title="Automatic – type to override; clear to go back"></span></span></div>
+    </div>
+    <div class="words">${E('wordsL','i')} <b>${E('wordsPre')} <span id="gWords" contenteditable data-wo="1" title="Automatic – type to override; clear to go back"></span></b></div>
+    <div class="boxes2">
+      ${(S.boxes ||= ['notes', 'remit']).map(k => `<div class="box" data-box="${k}"><div class="hd" data-drag="box" title="Drag to move box">${E(k + 'L')}</div>${k === 'remit' ? `<div class="bd">${E('remit','div','ftext')}${pairs('remitRows')}</div>` : E(k, 'div', 'bd')}</div>`).join('')}
+    </div>
+    <div class="sign">${E('regards','div')}${E('forL')} <b>${E('forCo')}</b>${E('agent','div')}</div>`;
+  totals();
+}
+
+// a typed value wins; if any of subtotal/VAT/AIT is typed, the total adds those up
+function block(so, A, V, T, G, ids) {
+  const val = (k, auto) => ov(so[k]) ? num(so[k]) : auto;
+  const sub = val('sub', A), vat = val('vat', V), ait = val('ait', T);
+  const tot = val('tot', ov(so.sub) || ov(so.vat) || ov(so.ait) ? sub + vat + ait : G);
+  [[ids[0],'sub',sub],[ids[1],'vat',vat],[ids[2],'ait',ait],[ids[3],'tot',tot]].forEach(([id, k, x]) => {
+    const el = document.getElementById(id);
+    el.classList.toggle('ov', ov(so[k]));
+    if (el !== document.activeElement) el.textContent = fmt(x);
+  });
+  return [sub, vat, ait, tot];
+}
+
+function totals() {
+  let A = 0, V = 0, T = 0, G = 0;
+  S.sections.forEach((s, si) => {
+    let a = 0, v = 0, t = 0, g = 0;
+    s.rows.forEach(r => { const c = calc(r); a += c.a; v += c.v; t += c.t; g += c.tot; });
+    [a, v, t, g] = block(s.so ||= {}, a, v, t, g, ['sa'+si, 'sv'+si, 'st'+si, 'sg'+si]);
+    A += a; V += v; T += t; G += g;
+  });
+  const tot = block(S.so ||= {}, A, V, T, G, ['gSub', 'gVat', 'gAit', 'gTot'])[3];
+  const w = document.getElementById('gWords'); w.classList.toggle('ov', ov(S.wo));
+  if (w !== document.activeElement) w.textContent = ov(S.wo) ? S.wo : words(tot);
+}
+
+function updateRow(tr) {
+  const r = S.sections[tr.dataset.s].rows[tr.dataset.r], c = calc(r);
+  [[4, c.v, true], [5, c.t, true], [6, c.tot]].forEach(([f, x, bz]) => {
+    const el = tr.querySelector(`[data-f="${f}"]`);
+    el.classList.toggle('ov', ov(r[f]));
+    if (el !== document.activeElement) el.value = bz && !x ? '' : fmt(x);
+  });
+  const tn = tr.querySelector('.taxnote'); tn.classList.toggle('ov', ov(r[8]));
+  if (tn !== document.activeElement) tn.textContent = noteText(r);
+}
+
+
+document.addEventListener('input', e => {
+  const el = e.target, d = el.dataset, html = () => el.innerText.trim() ? rich(el.innerHTML) : '';
+  if (d.k) S.m[d.k] = html();
+  else if (d.pl) S[d.pl][d.n][d.i] = html();
+  else if (d.wo) S.wo = el.innerText.trim();
+  else if (d.cc) S.custom[d.cc].label = html();
+  else if (d.cv) { const tr = el.closest('tr'), r = S.sections[tr.dataset.s].rows[tr.dataset.r]; (r[10] ||= {})[d.cv] = el.value; }
+  else if (d.rn) { const tr = el.closest('tr'); S.sections[tr.dataset.s].rows[tr.dataset.r][9] = html(); }
+  else if (d.tn) { const tr = el.closest('tr'); S.sections[tr.dataset.s].rows[tr.dataset.r][8] = el.innerText.trim(); el.classList.toggle('ov', el.innerText.trim() !== ''); }
+  else if (d.sec) S.sections[d.sec][d.p] = html();
+  else if (d.so) { (d.ss ? S.sections[d.ss].so ||= {} : S.so ||= {})[d.so] = el.innerText.trim(); totals(); }
+  else if (d.f) {
+    const tr = el.closest('tr'), r = S.sections[tr.dataset.s].rows[tr.dataset.r];
+    r[d.f] = d.f === '0' ? html() : el.value.trim();
+    if (d.f === '1') r[4] = r[5] = r[6] = '';           // new amount → recalculate everything
+    if (d.f === '2' || d.f === '3') r[+d.f + 2] = r[6] = r[8] = '';  // new % → recalculate that tax + total
+    if (d.f === '4' || d.f === '5') r[6] = '';
+    if (d.f !== '0') { updateRow(tr); totals(); }
+  } else return;
+  save();
+});
+
+// formatting menu: remembers the last selection inside a formattable field, re-applies it, then styles it
+const RICH = '[data-k],[data-pl],[data-cc],[data-rn],[data-sec]:not([data-ss]),[data-f="0"]';
+let fmtRange;
+document.addEventListener('selectionchange', () => {
+  const s = getSelection(); if (!s.rangeCount) return;
+  const n = s.getRangeAt(0).commonAncestorContainer, host = (n.nodeType === 1 ? n : n.parentElement)?.closest('[contenteditable]');
+  if (host) fmtRange = host.matches(RICH) ? s.getRangeAt(0).cloneRange() : null;
+  showFmt(host && host.matches(RICH) ? (n.nodeType === 1 ? n : n.parentElement) : null);
+});
+// menu mirrors the text under the cursor: its font, size, and which styles are on
+function showFmt(el) {
+  const cs = el && getComputedStyle(el), fam = cs?.fontFamily.split(',')[0].replace(/["']/g, '').trim();
+  fontNow.textContent = !el ? 'Font' : fam === 'Segoe UI' ? 'Default' : fam;
+  sizeNow.textContent = el ? Math.round(parseFloat(cs.fontSize)) + ' px' : 'Size';
+  document.querySelectorAll('.fmt [data-cmd]').forEach(b => b.classList.toggle('on', !!el && document.queryCommandState(b.dataset.cmd)));
+}
+function fmtText(cmd, val) {
+  if (!val && (cmd === 'size' || cmd === 'fontName')) return;
+  const n = fmtRange?.commonAncestorContainer, host = n && (n.nodeType === 1 ? n : n.parentElement).closest('[contenteditable]');
+  if (!host || !host.isConnected) return alert('Select some text first (numbers and totals can’t be styled).');
+  host.focus(); const s = getSelection(); s.removeAllRanges(); s.addRange(fmtRange);
+  document.execCommand('styleWithCSS', false, cmd !== 'size');
+  if (cmd === 'size') {   // execCommand only knows sizes 1–7: mark with 7, then swap for an exact px size
+    document.execCommand('fontSize', false, 7);
+    const spans = [...host.querySelectorAll('font[size="7"]')].map(f => { const sp = document.createElement('span'); sp.style.fontSize = val + 'px'; sp.append(...f.childNodes); f.replaceWith(sp); return sp; });
+    if (spans.length) { const r = document.createRange(); r.setStartBefore(spans[0].firstChild || spans[0]); r.setEndAfter(spans.at(-1).lastChild || spans.at(-1)); s.removeAllRanges(); s.addRange(r); fmtRange = r.cloneRange(); }   // keep the text selected
+  } else document.execCommand(cmd, false, val);
+  host.dispatchEvent(new Event('input', { bubbles: true }));
+  document.dispatchEvent(new Event('selectionchange'));
+}
+// pasting brings in plain text only, so formatting comes from the menu
+document.addEventListener('paste', e => {
+  if (!e.target.closest?.('[contenteditable]')) return;
+  e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+});
+
+// tidy number formatting when leaving an amount cell
+document.addEventListener('focusout', e => {
+  const el = e.target;
+  if (el.dataset.wo) { setTimeout(totals); return; }
+  if (el.dataset.tn) { setTimeout(() => updateRow(el.closest('tr'))); return; }
+  if (el.dataset.rn && el.innerText.trim() === '') {   // note left empty → drop it instead of leaving a blank box
+    const tr = el.closest('tr'), si = +tr.dataset.s, ri = +tr.dataset.r, r = S.sections[si].rows[ri];
+    r[9] = null; save(); el.closest('.rn').remove(); tr.querySelector('.pct').innerHTML = addMenu(si, ri, r); return;
+  }
+  if (el.dataset.so) { if (el.innerText.trim() !== '') el.textContent = fmt(num(el.innerText)); setTimeout(totals); return; }
+  if (!['1','4','5','6'].includes(el.dataset.f)) return;
+  if (el.value.trim() !== '') el.value = fmt(num(el.value));
+  else if (el.dataset.f !== '1') setTimeout(() => updateRow(el.closest('tr')));   // cleared → show the automatic value again
+});
+document.addEventListener('focusin', e => { if (['1','4','5','6'].includes(e.target.dataset.f)) e.target.select(); });
+
+// Enter: move to next row's description (creates a new row at the end of a section)
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.shiftKey) return;
+  const el = e.target;
+  if (el.dataset.cv) {   // extra column: Enter → same column, next row
+    e.preventDefault(); const tr = el.closest('tr');
+    const next = document.querySelector(`tr[data-s="${tr.dataset.s}"][data-r="${+tr.dataset.r + 1}"] [data-cv="${el.dataset.cv}"]`);
+    if (next) next.focus(); else addRow(+tr.dataset.s);
+  } else if (el.dataset.f !== undefined) {
+    e.preventDefault();
+    const tr = el.closest('tr'), si = +tr.dataset.s, ri = +tr.dataset.r;
+    const f = ['1','4','5','6'].includes(el.dataset.f) ? el.dataset.f : '0';   // number columns stay in their column; otherwise → next description
+    const next = document.querySelector(`tr[data-s="${si}"][data-r="${ri+1}"] [data-f="${f}"]`);
+    if (next) next.focus(); else addRow(si, f);
+  } else if (el.isContentEditable && !['notes','remit','agent','to','address'].includes(el.dataset.k)) {
+    e.preventDefault(); el.blur();   // single-line headings: Enter just finishes editing
+  }
+});
+
+// VAT/AIT per row: off = "+ VAT" chip; on = % box with × to remove
+// one small + per row; its menu adds VAT / AIT / Note, and holds the % boxes once they're on
+function addMenu(si, ri, r) {
+  const tax = (f, name, def) => num(r[f])
+    ? `<div class="mi">${name} <input data-f="${f}" value="${r[f]}">% <button class="rm" title="Remove ${name}" onclick="setTax(${si},${ri},${f},0)">✕</button></div>`
+    : `<button class="opt" onclick="setTax(${si},${ri},${f},${def})">${name}</button>`;
+  const note = typeof r[9] === 'string'
+    ? `<button class="opt rmnote" onclick="setNote(${si},${ri},null)">Remove note</button>`
+    : `<button class="opt" onclick="setNote(${si},${ri},'')">Note</button>`;
+  return `<details class="more"><summary title="VAT, AIT and note">+</summary><div class="menu">${tax(2,'VAT',15)}${tax(3,'AIT',10)}${note}</div></details>`;
+}
+document.addEventListener('click', e => e.target.isConnected && document.querySelectorAll('details.more[open], details.fmtmenu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+function setNote(si, ri, v) {
+  S.sections[si].rows[ri][9] = v; save(); render();
+  if (v !== null) document.querySelector(`tr[data-s="${si}"][data-r="${ri}"] .rnote`).focus();
+}
+function setTax(si, ri, f, v) {
+  const r = S.sections[si].rows[ri]; r[f] = v; r[f + 2] = r[6] = r[8] = ''; save(); render();
+  if (v) { const tr = document.querySelector(`tr[data-s="${si}"][data-r="${ri}"]`); tr.querySelector('details.more').open = true; tr.querySelector(`[data-f="${f}"]`).select(); }
+}
+
+// drag & drop: columns (header grip), sections (section grip), rows (grip beside SL)
+let drag = null;
+const dropTarget = e => !drag ? null : drag.k === 'box' ? e.target.closest('.box[data-box]') : drag.k === 'pair' ? e.target.closest(`.pair[data-list="${drag.el.dataset.list}"]`) : drag.k === 'col' ? e.target.closest('th[data-col]') : drag.k === 'sec' ? e.target.closest('tr.sec') : e.target.closest('tr[data-r], tr.sec');
+const unmark = () => document.querySelectorAll('.drop').forEach(x => x.classList.remove('drop'));
+const move = (arr, a, b) => arr.splice(b, 0, arr.splice(a, 1)[0]);
+document.addEventListener('dblclick', e => {   // double-click an edge → both columns back to normal width
+  if (!e.target.classList?.contains('rz')) return;
+  const a = e.target.closest('th'); [a, a.nextElementSibling].forEach(th => delete (S.widths || {})[th.dataset.col]); save(); render();
+});
+// column resize: drag the edge between two headings. That edge moves; the description column absorbs the change
+document.addEventListener('mousedown', e => {
+  if (!e.target.classList?.contains('rz')) return;
+  e.preventDefault();
+  const a = e.target.closest('th'), b = a.nextElementSibling, x0 = e.clientX, wa = a.offsetWidth, wb = b.offsetWidth;
+  const zoomed = a.getBoundingClientRect().width / a.offsetWidth || 1;
+  const desc = document.querySelector('th.h-desc'), wd = desc ? desc.offsetWidth : 1e9, MIN = 30, DMIN = 120;
+  const move = ev => {
+    let dx = (ev.clientX - x0) / zoomed;
+    if (a === desc) dx = Math.max(Math.min(dx, wb - MIN), -(wd - DMIN));          // only the right column changes; description absorbs
+    else if (b === desc) dx = Math.min(Math.max(dx, MIN - wa), wd - DMIN);        // only the left column changes
+    else dx = Math.min(Math.max(dx, MIN - wa), wb - MIN);                         // two fixed columns trade width
+    if (a !== desc) a.style.width = (wa + dx) + 'px';
+    if (b !== desc && a !== desc || a === desc) b.style.width = (wb - dx) + 'px';
+    if (b === desc) b.style.width = '';
+  };
+  const up = () => {
+    document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); document.body.classList.remove('resizing');
+    S.widths ||= {}; [a, b].forEach(th => { if (th.dataset.col !== 'desc' && th.style.width) S.widths[th.dataset.col] = parseFloat(th.style.width); }); save();
+  };
+  document.body.classList.add('resizing'); document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+});
+document.addEventListener('mousedown', e => {
+  const d = e.target.closest?.('th[data-drag], td[data-drag], .hd[data-drag]');
+  if (d) d.draggable = !e.target.closest('[contenteditable], input, button, summary, .rz');
+});
+document.addEventListener('dragstart', e => {
+  const g = e.target.closest?.('[data-drag]'); if (!g || !g.draggable) return;
+  const k = g.dataset.drag, el = k === 'col' ? g.closest('th') : k === 'pair' ? g.closest('.pair') : k === 'box' ? g.closest('.box') : g.closest('tr');
+  drag = { k, el };
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); e.dataTransfer.setDragImage(el, 12, 12);
+});
+document.addEventListener('dragover', e => { const t = dropTarget(e); if (!t) return; e.preventDefault(); unmark(); t.classList.add('drop'); });
+document.addEventListener('dragend', () => { drag = null; unmark(); });
+document.addEventListener('drop', e => {
+  const t = dropTarget(e); if (!t) return; e.preventDefault();
+  const { k, el } = drag;
+  if (k === 'col') move(cols(), cols().indexOf(el.dataset.col), cols().indexOf(t.dataset.col));
+  else if (k === 'sec') move(S.sections, +el.dataset.secRow, +t.dataset.secRow);
+  else if (k === 'pair') move(S[el.dataset.list], +el.dataset.pair, +t.dataset.pair);
+  else if (k === 'box') move(S.boxes, S.boxes.indexOf(el.dataset.box), S.boxes.indexOf(t.dataset.box));
+  else {
+    const row = S.sections[el.dataset.s].rows.splice(el.dataset.r, 1)[0];
+    if (t.classList.contains('sec')) S.sections[t.dataset.secRow].rows.unshift(row);   // dropped on a section heading → first row of it
+    else S.sections[t.dataset.s].rows.splice(+t.dataset.r, 0, row);
+  }
+  drag = null; save(); render();
+});
+
+// label/value rows used by Vessel particulars, To and Remittance (S.vp, S.toRows, S.remitRows)
+const pairs = (key, addText = '+ Add row') => `<div class="plist${key === 'vp' ? ' vp' : ''}">${(S[key] ||= []).map((p, i) =>
+  `<div class="pair" data-list="${key}" data-pair="${i}"><span class="grip noprint" draggable="true" data-drag="pair" title="Drag to move">⠿</span><span class="l" contenteditable data-pl="${key}" data-n="${i}" data-i="0">${rich(p[0])}</span><span class="v" contenteditable data-pl="${key}" data-n="${i}" data-i="1">${rich(p[1])}</span><button class="x" title="Remove" onclick="delPair('${key}',${i})">✕</button></div>`).join('')}</div><button class="add" onclick="addPair('${key}')">${addText}</button>`;
+function addPair(key) { S[key].push(['Label', '']); save(); render(); const l = document.querySelector(`[data-pl="${key}"][data-n="${S[key].length-1}"][data-i="0"]`); l.focus(); document.getSelection().selectAllChildren(l); }
+function delPair(key, i) { S[key].splice(i, 1); save(); render(); }
+
+function addCol() {
+  const k = 'c' + Date.now().toString(36);
+  (S.custom ||= {})[k] = { label: 'NEW COLUMN' }; cols().push(k); save(); render();
+  const h = document.querySelector(`[data-cc="${k}"]`); h.focus(); document.getSelection().selectAllChildren(h);
+}
+function delCol(k) { if (!confirm('Delete column "' + S.custom[k].label + '"?')) return; S.cols = cols().filter(c => c !== k); delete S.custom[k]; save(); render(); }
+
+function addRow(si, focusField = '0') {
+  S.sections[si].rows.push(['', '', 0, 0]); save(); render();
+  document.querySelector(`tr[data-s="${si}"][data-r="${S.sections[si].rows.length-1}"] [data-f="${focusField}"]`).focus();
+}
+function delRow(si, ri) { S.sections[si].rows.splice(ri, 1); save(); render(); }
+function addSection() { S.sections.push({ t:'NEW SECTION', tl:'Total – New Section', rows:[['',0,0,0]] }); save(); render(); }
+function delSection(si) { if (confirm('Delete section "'+S.sections[si].t+'" and all its rows?')) { S.sections.splice(si, 1); save(); render(); } }
+function setLogo(f) { if (!f) return; const fr = new FileReader(); fr.onload = () => { S.logo = fr.result; save(); render(); }; fr.readAsDataURL(f); }
+function exportJSON() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], {type:'application/json'}));
+  a.download = 'PDA ' + plain(S.vp[0]?.[1]) + ' ' + plain(S.m.date) + '.json'; a.click();
+}
+function importJSON(f) { if (!f) return; f.text().then(t => { S = toRich(JSON.parse(t)); save(); render(); }); }
+
+render(); hist[0] = JSON.stringify(S);
+</script>
+</body>
+</html>
