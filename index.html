@@ -207,7 +207,6 @@
   </div>
   </details>
   <span style="flex:1"></span>
-  <button class="ghost" onclick="addSection()">+ Section</button>
   <button class="ghost" onclick="exportJSON()">Save file</button>
   <button class="ghost" onclick="document.getElementById('imp').click()">Open file</button>
   <button class="ghost" onclick="if(confirm('Reset everything to the original PDA?')){store.removeItem(KEY);location.reload()}">Reset</button>
@@ -380,7 +379,7 @@ ${typeof r[9] === 'string' ? `<span class="rn"><span class="rnote" contenteditab
         return COLS[k]
         ? `<th class="h-${k}" ${at}>${E(COLS[k])}${rz}</th>`
         : `<th class="h-cust" ${at}><span contenteditable data-cc="${k}">${rich(S.custom[k].label)}</span><button class="x noprint" title="Delete column" onclick="delCol('${k}')">✕</button>${rz}</th>`; }).join('')}</tr></thead>
-      <tbody id="tb">${body}</tbody>
+      <tbody id="tb">${body || `<tr class="noprint"><td colspan="${order.length}" style="padding:14px 44px"><button class="add" onclick="addSection()">+ Add section</button></td></tr>`}</tbody>
     </table></div>
     <div class="summary">
       <div class="hd">${E('sumL')}${E('sumR')}</div>
